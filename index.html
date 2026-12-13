@@ -1,0 +1,1685 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Математична карусель: Інтерактивний тренажер (5 клас)</title>
+  <!-- Підключення Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Підключення сучасних шрифтів Inter та Montserrat -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@700;800;900&display=swap" rel="stylesheet">
+  <!-- Іконки FontAwesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Montserrat', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Анімації для фішок гравців та сповіщень */
+    @keyframes popIn {
+      0% { transform: scale(0.75); opacity: 0; }
+      70% { transform: scale(1.06); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes slidePulse {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-3px); }
+    }
+    .token-animate {
+      animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+    .active-leader {
+      animation: slidePulse 2s infinite ease-in-out;
+    }
+    /* Приховування стрілок у полях number */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+    /* Усунення затримки натискання на сенсорних екранах */
+    button, input {
+      touch-action: manipulation;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col overflow-x-hidden selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- Спливаюче сповіщення про результат попереднього ходу -->
+  <div id="toastContainer" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-xl pointer-events-none hidden">
+    <div id="toastBox" class="pointer-events-auto rounded-2xl px-4 py-3 shadow-xl border text-xs sm:text-sm font-semibold flex items-start justify-between gap-3 transition-all">
+      <span id="toastText" class="leading-snug"></span>
+      <button type="button" onclick="hideToast()" class="shrink-0 opacity-75 hover:opacity-100 p-0.5" aria-label="Закрити сповіщення">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- ВЕРХНЯ ШАПКА ТА НАВІГАЦІЯ -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 flex flex-col lg:flex-row items-center justify-between gap-3">
+      <!-- Логотип, назва та кнопка правил на мобільних/планшетах -->
+      <div class="w-full lg:w-auto flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 text-left min-w-0">
+          <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-md shadow-indigo-200 shrink-0">
+            <i class="fa-solid fa-arrows-spin text-lg sm:text-xl"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="font-display font-extrabold text-base sm:text-xl text-slate-900 leading-tight truncate">
+              Математична карусель
+            </h1>
+            <p class="text-xs sm:text-sm font-medium text-indigo-600 truncate">
+              Інтерактивний тренажер • 5 клас
+            </p>
+          </div>
+        </div>
+
+        <button type="button" onclick="toggleRulesModal(true)" class="lg:hidden min-h-[42px] px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition-colors flex items-center gap-1.5 shrink-0">
+          <i class="fa-solid fa-circle-question text-amber-600"></i>
+          <span>Правила</span>
+        </button>
+      </div>
+
+      <!-- Перемикач режимів та кнопка правил (десктоп) -->
+      <div class="w-full lg:w-auto flex items-center justify-center gap-2.5">
+        <div class="w-full sm:w-auto bg-slate-100 p-1 rounded-2xl grid grid-cols-2 sm:flex items-center border border-slate-200" role="tablist">
+          <button type="button" id="btnModeTeam" onclick="switchMode('team')" class="min-h-[42px] px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 bg-indigo-600 text-white shadow-sm">
+            <i class="fa-solid fa-users"></i>
+            <span class="sm:hidden">Командна гра</span>
+            <span class="hidden sm:inline">Командна карусель (2 рубежі)</span>
+          </button>
+          <button type="button" id="btnModeSolo" onclick="switchMode('solo')" class="min-h-[42px] px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900">
+            <i class="fa-solid fa-user-graduate"></i>
+            <span class="sm:hidden">Тренування</span>
+            <span class="hidden sm:inline">Індивідуальний тренажер</span>
+          </button>
+        </div>
+
+        <button type="button" onclick="toggleRulesModal(true)" class="hidden lg:flex min-h-[44px] px-4 py-2.5 rounded-2xl text-sm font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition-colors items-center gap-2 shrink-0">
+          <i class="fa-solid fa-circle-question text-amber-600"></i>
+          <span>Правила гри</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ОСНОВНИЙ КОНТЕНТ -->
+  <main class="flex-grow max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
+
+    <!-- ==================== РЕЖИМ 1: КОМАНДНА КАРУСЕЛЬ ==================== -->
+    <section id="teamModeSection" class="space-y-4 sm:space-y-6">
+
+      <!-- ЕТАП 1: ПЕРЕДСТАРТОВЕ НАЛАШТУВАННЯ ЧЕРГИ -->
+      <div id="teamSetupView" class="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-8 max-w-3xl mx-auto">
+        <div class="flex items-start gap-3.5 sm:gap-4 mb-6">
+          <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-lg sm:text-xl shrink-0">
+            <i class="fa-solid fa-chess"></i>
+          </div>
+          <div>
+            <span class="inline-block text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-lg mb-1">
+              Стратегічне планування команди
+            </span>
+            <h2 class="font-display font-bold text-xl sm:text-2xl text-slate-900">
+              Сформуйте чергу гравців (№1 – №6)
+            </h2>
+            <p class="text-slate-600 text-xs sm:text-sm mt-1 leading-relaxed">
+              Гравець №1 першим перейде на Заліковий рубіж після розв’язання логічної задачі. Ви можете змінити імена або переставити учасників у черзі. Ціль команди — <strong>33 бали</strong>.
+            </p>
+          </div>
+        </div>
+
+        <!-- Список гравців для налаштування -->
+        <div id="setupPlayersList" class="space-y-2.5 mb-6">
+          <!-- Генерується JS -->
+        </div>
+
+        <div class="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-100">
+          <button type="button" onclick="resetDefaultPlayers()" class="w-full sm:w-auto min-h-[46px] px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-colors flex items-center justify-center gap-2">
+            <i class="fa-solid fa-rotate-left"></i>
+            <span>Стандартні ролі</span>
+          </button>
+          <button type="button" onclick="startTeamGame()" class="w-full sm:w-auto min-h-[48px] px-8 py-3.5 rounded-2xl text-base font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-200 transition-all flex items-center justify-center gap-2.5">
+            <i class="fa-solid fa-play"></i>
+            <span>Розпочати гру</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ЕТАП 2: АКТИВНА ГРА (2 РУБЕЖІ) -->
+      <div id="teamGameView" class="hidden space-y-4 sm:space-y-6">
+
+        <!-- ВЕРХНЯ ПАНЕЛЬ СТАТИСТИКИ ТА ПРОГРЕС-БАР -->
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-5">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+            <!-- Прогрес-бар до 33 балів -->
+            <div class="lg:col-span-6 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs sm:text-sm font-bold text-slate-700 flex items-center gap-2">
+                  <i class="fa-solid fa-trophy text-amber-500"></i>
+                  Прогрес команди до перемоги
+                </span>
+                <span class="font-display font-extrabold text-base sm:text-lg text-indigo-600 shrink-0">
+                  <span id="teamScoreDisplay">0</span> / 33 бали
+                </span>
+              </div>
+              <div class="w-full h-3.5 sm:h-4 bg-slate-100 rounded-full overflow-hidden p-0.5 border border-slate-200">
+                <div id="teamProgressBar" class="h-full bg-gradient-to-r from-emerald-500 via-indigo-500 to-rose-500 rounded-full transition-all duration-500" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <!-- Лічильники -->
+            <div class="lg:col-span-6 grid grid-cols-3 gap-2 sm:gap-3">
+              <div class="bg-slate-50 rounded-2xl p-2 sm:p-3 border border-slate-200/70 text-center">
+                <p class="text-[10px] sm:text-[11px] font-bold uppercase text-slate-400">Час гри</p>
+                <p id="teamTimerDisplay" class="font-display font-extrabold text-sm sm:text-lg text-slate-800 mt-0.5">00:00</p>
+              </div>
+              <div class="bg-emerald-50/70 rounded-2xl p-2 sm:p-3 border border-emerald-200/70 text-center">
+                <p class="text-[10px] sm:text-[11px] font-bold uppercase text-emerald-700">
+                  <span class="sm:hidden">Точних</span>
+                  <span class="hidden sm:inline">Точних відповідей</span>
+                </p>
+                <p id="teamCorrectDisplay" class="font-display font-extrabold text-sm sm:text-lg text-emerald-700 mt-0.5">0</p>
+              </div>
+              <div class="bg-rose-50/70 rounded-2xl p-2 sm:p-3 border border-rose-200/70 text-center">
+                <p class="text-[10px] sm:text-[11px] font-bold uppercase text-rose-700">Штрафів</p>
+                <p id="teamPenaltyDisplay" class="font-display font-extrabold text-sm sm:text-lg text-rose-700 mt-0.5">0</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ВІРТУАЛЬНА ДОШКА РУБЕЖІВ (ЗОНА А ТА ЗОНА Б) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+          <!-- ЗОНА А: ПОЧАТКОВИЙ РУБІЖ -->
+          <div class="bg-emerald-50/80 border-2 border-emerald-300 rounded-3xl p-4 sm:p-5 flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-3 h-3 rounded-full bg-emerald-500 shrink-0"></span>
+                <h3 class="font-display font-bold text-sm sm:text-base text-emerald-950 truncate">
+                  Зона А: Початковий рубіж (Старт)
+                </h3>
+              </div>
+              <span id="startZoneCountBadge" class="text-xs font-bold bg-emerald-200/80 text-emerald-900 px-2.5 py-1 rounded-xl shrink-0">
+                6 гравців
+              </span>
+            </div>
+            <div id="startZoneTokens" class="flex flex-wrap gap-2 min-h-[54px] items-center">
+              <!-- Фішки гравців на Початковому рубежі -->
+            </div>
+          </div>
+
+          <!-- ЗОНА Б: ЗАЛІКОВИЙ РУБІЖ -->
+          <div class="bg-rose-50/80 border-2 border-rose-300 rounded-3xl p-4 sm:p-5 flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-3 h-3 rounded-full bg-rose-500 shrink-0"></span>
+                <h3 class="font-display font-bold text-sm sm:text-base text-rose-950 truncate">
+                  Зона Б: Заліковий рубіж (Бали)
+                </h3>
+              </div>
+              <span id="creditZoneCountBadge" class="text-xs font-bold bg-rose-200/80 text-rose-900 px-2.5 py-1 rounded-xl shrink-0">
+                0 гравців
+              </span>
+            </div>
+            <div id="creditZoneTokens" class="flex flex-wrap gap-2 min-h-[54px] items-center">
+              <!-- Фішки гравців на Заліковому рубежі -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Швидкий перехід між картками на мобільних і планшетах -->
+        <div class="grid grid-cols-2 gap-2 lg:hidden">
+          <button type="button" onclick="scrollToCard('startCard')" class="min-h-[44px] px-3 py-2 rounded-2xl bg-emerald-600 text-white text-xs sm:text-sm font-bold shadow-sm flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-lightbulb text-amber-300"></i>
+            <span>До логіки (Старт)</span>
+          </button>
+          <button type="button" onclick="scrollToCard('creditCard')" class="min-h-[44px] px-3 py-2 rounded-2xl bg-rose-600 text-white text-xs sm:text-sm font-bold shadow-sm flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-fire text-amber-300"></i>
+            <span>До рівнянь (Залік)</span>
+          </button>
+        </div>
+
+        <!-- ДВІ ПАРАЛЕЛЬНІ РОБОЧІ КАРТКИ (ЗЕЛЕНА ТА ЧЕРВОНА) -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 items-stretch">
+
+          <!-- ЛІВА КАРТКА (ЗЕЛЕНА): ПОЧАТКОВИЙ РУБІЖ — ЛОГІЧНІ ГОЛОВОЛОМКИ -->
+          <div id="startCard" class="scroll-mt-28 bg-white rounded-3xl border-2 border-emerald-400 shadow-sm overflow-hidden flex flex-col">
+            <div class="bg-gradient-to-r from-emerald-600 to-teal-600 px-4 sm:px-5 py-3.5 sm:py-4 text-white flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <i class="fa-solid fa-lightbulb text-amber-300 text-lg shrink-0"></i>
+                <div class="min-w-0">
+                  <h3 class="font-display font-bold text-sm sm:text-lg leading-tight truncate">
+                    Початковий рубіж • Логіка
+                  </h3>
+                  <p class="text-xs text-emerald-100 truncate">Делегує гравця на Заліковий рубіж</p>
+                </div>
+              </div>
+              <span class="bg-white/20 backdrop-blur-sm text-white text-[11px] sm:text-xs font-bold px-2.5 sm:px-3 py-1.5 rounded-xl shrink-0">
+                Зелена картка
+              </span>
+            </div>
+
+            <div id="startCardBody" class="p-4 sm:p-6 flex-grow flex flex-col justify-between space-y-4 sm:space-y-5">
+              <!-- Активний гравець на старті -->
+              <div class="flex items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 rounded-2xl px-3.5 sm:px-4 py-2.5">
+                <span class="text-xs font-semibold text-emerald-800">Зараз відповідає:</span>
+                <span id="startActivePlayerLabel" class="text-xs sm:text-sm font-bold text-emerald-950 flex items-center gap-1.5">
+                  <!-- Ім'я першого в черзі -->
+                </span>
+              </div>
+
+              <!-- Умова логічної задачі -->
+              <div class="bg-slate-50 rounded-2xl p-4 sm:p-5 border border-slate-200/80 min-h-[110px] sm:min-h-[120px] flex items-center">
+                <p id="startTaskText" class="text-base sm:text-lg font-medium text-slate-800 leading-relaxed">
+                  Завантаження задачі...
+                </p>
+              </div>
+
+              <!-- Блок підказки та валідації поточної задачі -->
+              <div id="startFeedbackBox" class="hidden rounded-2xl p-3.5 text-xs sm:text-sm leading-relaxed"></div>
+
+              <!-- Поле вводу та кнопки -->
+              <div class="space-y-3 pt-1">
+                <div class="flex flex-col sm:flex-row gap-2.5">
+                  <input type="number" inputmode="numeric" id="startAnswerInput" placeholder="Введіть число..." onkeydown="if(event.key==='Enter') submitStartAnswer()" class="w-full min-w-0 min-h-[48px] px-4 py-3 rounded-2xl border-2 border-slate-200 focus:border-emerald-500 focus:outline-none text-base sm:text-lg font-bold text-slate-900 bg-white">
+                  <button type="button" onclick="submitStartAnswer()" class="w-full sm:w-auto min-h-[48px] px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm sm:text-base shadow-md shadow-emerald-200 transition-all shrink-0">
+                    Відповісти
+                  </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button type="button" onclick="showStartHint()" class="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-wand-magic-sparkles text-amber-600"></i>
+                    <span>Підказка (крок 1)</span>
+                  </button>
+                  <button type="button" onclick="skipStartTask()" class="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-1.5">
+                    <i class="fa-regular fa-file"></i>
+                    <span>Пропустити (порожній аркуш)</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ПРАВА КАРТКА (ЧЕРВОНА): ЗАЛІКОВИЙ РУБІЖ — БАГАТОКРОКОВІ РІВНЯННЯ -->
+          <div id="creditCard" class="scroll-mt-28 bg-white rounded-3xl border-2 border-rose-400 shadow-sm overflow-hidden flex flex-col relative">
+            <div class="bg-gradient-to-r from-rose-600 to-pink-600 px-4 sm:px-5 py-3.5 sm:py-4 text-white flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <i class="fa-solid fa-fire text-amber-300 text-lg shrink-0"></i>
+                <div class="min-w-0">
+                  <h3 class="font-display font-bold text-sm sm:text-lg leading-tight truncate">
+                    Заліковий рубіж • Рівняння
+                  </h3>
+                  <p class="text-xs text-rose-100 truncate">Приносить команді залікові бали</p>
+                </div>
+              </div>
+              <span id="creditPointsBadge" class="bg-amber-400 text-slate-950 text-xs sm:text-sm font-extrabold px-2.5 sm:px-3 py-1.5 rounded-xl shadow-sm shrink-0">
+                Вартість: +3 бали
+              </span>
+            </div>
+
+            <!-- Оверлей блокування, коли на заліковому рубежі 0 гравців -->
+            <div id="creditLockedOverlay" class="flex-grow p-6 sm:p-8 flex flex-col items-center justify-center text-center bg-slate-50/95 space-y-4">
+              <div class="w-16 h-16 rounded-3xl bg-rose-100 text-rose-500 flex items-center justify-center text-2xl">
+                <i class="fa-solid fa-lock"></i>
+              </div>
+              <div class="max-w-sm space-y-1.5">
+                <h4 id="creditLockedTitle" class="font-display font-bold text-lg text-slate-800">
+                  Рубіж очікує гравців
+                </h4>
+                <p id="creditLockedDesc" class="text-sm text-slate-600 leading-relaxed">
+                  Зараз на Заліковому рубежі немає жодного учасника. Розв’яжіть задачу на <span class="font-bold text-emerald-700">Початковому рубежі</span>, щоб делегувати туди гравця №1!
+                </p>
+              </div>
+            </div>
+
+            <!-- Активний вміст правої картки -->
+            <div id="creditCardBody" class="hidden p-4 sm:p-6 flex-grow flex-col justify-between space-y-4 sm:space-y-5">
+              <!-- Активний гравець на заліковому рубежі -->
+              <div class="flex items-center justify-between gap-2 bg-rose-50 border border-rose-200 rounded-2xl px-3.5 sm:px-4 py-2.5">
+                <span class="text-xs font-semibold text-rose-800">На рубежі відповідає:</span>
+                <span id="creditActivePlayerLabel" class="text-xs sm:text-sm font-bold text-rose-950 flex items-center gap-1.5">
+                  <!-- Ім'я першого в заліковій черзі -->
+                </span>
+              </div>
+
+              <!-- Математичний запис рівняння -->
+              <div class="bg-slate-50 rounded-2xl p-4 sm:p-5 border border-slate-200/80 min-h-[110px] sm:min-h-[120px] flex flex-col items-center justify-center text-center">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Розв’яжіть рівняння:</span>
+                <p id="creditEquationText" class="font-display font-extrabold text-xl sm:text-3xl text-slate-900 tracking-wide break-words max-w-full">
+                  (x - 15) · 4 = 120
+                </p>
+              </div>
+
+              <!-- Блок підказки та валідації поточної задачі -->
+              <div id="creditFeedbackBox" class="hidden rounded-2xl p-3.5 text-xs sm:text-sm leading-relaxed"></div>
+
+              <!-- Поле вводу та кнопки -->
+              <div class="space-y-3 pt-1">
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                  <div class="flex items-center gap-2.5 flex-1 min-w-0">
+                    <span class="font-display font-extrabold text-lg text-slate-700 pl-1 shrink-0">x =</span>
+                    <input type="number" inputmode="numeric" id="creditAnswerInput" placeholder="Значення x..." onkeydown="if(event.key==='Enter') submitCreditAnswer()" class="w-full min-w-0 min-h-[48px] px-4 py-3 rounded-2xl border-2 border-slate-200 focus:border-rose-500 focus:outline-none text-base sm:text-lg font-bold text-slate-900 bg-white">
+                  </div>
+                  <button type="button" onclick="submitCreditAnswer()" class="w-full sm:w-auto min-h-[48px] px-6 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm sm:text-base shadow-md shadow-rose-200 transition-all shrink-0">
+                    Відповісти
+                  </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button type="button" onclick="showCreditHint()" class="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-wand-magic-sparkles text-amber-600"></i>
+                    <span>Підказка (перший крок)</span>
+                  </button>
+                  <button type="button" onclick="skipCreditTask()" class="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-1.5">
+                    <i class="fa-regular fa-file"></i>
+                    <span>Пропустити (штраф)</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- ЖУРНАЛ ПОДІЙ (LIVE-СТРІЧКА РУХУ КАРУСЕЛІ) -->
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-5">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h4 class="font-display font-bold text-xs sm:text-sm text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-bolt text-indigo-600"></i>
+              Live-стрічка руху каруселі
+            </h4>
+            <button type="button" onclick="restartTeamSetup()" class="min-h-[36px] px-2.5 py-1 rounded-xl text-xs font-semibold text-slate-500 hover:text-indigo-600 hover:bg-slate-100 transition-colors">
+              <i class="fa-solid fa-rotate-right mr-1"></i>Почати спочатку
+            </button>
+          </div>
+          <div id="eventLogList" class="space-y-2 text-xs sm:text-sm">
+            <!-- Останні 5 подій -->
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ЕТАП 3: ЕКРАН ПЕРЕМОГИ (ПРИ ДОСЯГНЕННІ 33 БАЛІВ) -->
+      <div id="teamVictoryView" class="hidden bg-white rounded-3xl border border-slate-200 shadow-lg p-5 sm:p-10 max-w-2xl mx-auto text-center space-y-6">
+        <div class="w-20 h-20 rounded-3xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center text-4xl mx-auto shadow-lg shadow-amber-200">
+          <i class="fa-solid fa-trophy"></i>
+        </div>
+
+        <div class="space-y-2">
+          <span id="victoryRankBadge" class="inline-block px-3.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-indigo-100 text-indigo-800">
+            Гросмейстери математики
+          </span>
+          <h2 class="font-display font-black text-2xl sm:text-3xl text-slate-900">
+            Перемога! 33 бали набрано!
+          </h2>
+          <p class="text-slate-600 text-sm sm:text-base">
+            Команда успішно пройшла випробування на обох рубежах «Математичної каруселі».
+          </p>
+        </div>
+
+        <!-- Підсумкова статистика -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 text-center">
+          <div class="bg-slate-50 p-3 sm:p-3.5 rounded-2xl border border-slate-200">
+            <p class="text-xs font-semibold text-slate-500">Загальний час</p>
+            <p id="vicTime" class="font-display font-extrabold text-lg sm:text-xl text-slate-900 mt-1">00:00</p>
+          </div>
+          <div class="bg-emerald-50 p-3 sm:p-3.5 rounded-2xl border border-emerald-200">
+            <p class="text-xs font-semibold text-emerald-700">Логіка (Старт)</p>
+            <p id="vicStartSolved" class="font-display font-extrabold text-lg sm:text-xl text-emerald-800 mt-1">0</p>
+          </div>
+          <div class="bg-rose-50 p-3 sm:p-3.5 rounded-2xl border border-rose-200">
+            <p class="text-xs font-semibold text-rose-700">Рівняння (Залік)</p>
+            <p id="vicCreditSolved" class="font-display font-extrabold text-lg sm:text-xl text-rose-800 mt-1">0</p>
+          </div>
+          <div class="bg-amber-50 p-3 sm:p-3.5 rounded-2xl border border-amber-200">
+            <p class="text-xs font-semibold text-amber-800">Штрафів</p>
+            <p id="vicPenalties" class="font-display font-extrabold text-lg sm:text-xl text-amber-800 mt-1">0</p>
+          </div>
+        </div>
+
+        <div class="pt-2">
+          <button type="button" onclick="restartTeamSetup()" class="w-full sm:w-auto min-h-[48px] px-8 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-base shadow-lg shadow-indigo-200 transition-all inline-flex items-center justify-center gap-2.5">
+            <i class="fa-solid fa-rotate-left"></i>
+            <span>Зіграти ще раз</span>
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================== РЕЖИМ 2: ІНДИВІДУАЛЬНИЙ ТРЕНАЖЕР ==================== -->
+    <section id="soloModeSection" class="hidden max-w-3xl mx-auto space-y-4 sm:space-y-6">
+
+      <!-- Панель вибору категорії та статистики -->
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="font-display font-bold text-lg sm:text-xl text-slate-900">Індивідуальне тренування</h2>
+            <p class="text-xs sm:text-sm text-slate-500">Тренуйся без штрафів із детальним поясненням кожного розв’язку</p>
+          </div>
+          <div class="flex items-center justify-between sm:justify-end gap-2">
+            <div class="flex items-center gap-2 bg-indigo-50 px-3.5 py-2 rounded-2xl border border-indigo-100">
+              <i class="fa-solid fa-star text-amber-500"></i>
+              <span class="text-xs sm:text-sm font-bold text-indigo-950">
+                Розв’язано: <span id="soloSolvedCount">0</span> / <span id="soloTotalCount">30</span>
+              </span>
+            </div>
+            <button type="button" onclick="resetSoloProgress()" class="min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 transition-colors" title="Скинути прогрес тренування">
+              <i class="fa-solid fa-rotate-left"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Фільтр категорій -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <button type="button" id="filterAll" onclick="setSoloCategory('all')" class="min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold border-2 border-indigo-600 bg-indigo-600 text-white transition-all">
+            Усі завдання (30)
+          </button>
+          <button type="button" id="filterLogic" onclick="setSoloCategory('logic')" class="min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold border-2 border-slate-200 bg-white text-slate-700 hover:border-emerald-400 transition-all">
+            🟢 Зелені: Логіка (15)
+          </button>
+          <button type="button" id="filterEq" onclick="setSoloCategory('equation')" class="min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold border-2 border-slate-200 bg-white text-slate-700 hover:border-rose-400 transition-all">
+            🔴 Червоні: Рівняння (15)
+          </button>
+        </div>
+      </div>
+
+      <!-- Інтерактивна картка індивідуального тренажера -->
+      <div id="soloTaskCard" class="bg-white rounded-3xl border-2 border-slate-200 shadow-sm overflow-hidden">
+        <div id="soloCardHeader" class="bg-emerald-600 px-4 sm:px-6 py-3.5 sm:py-4 text-white flex items-center justify-between gap-2">
+          <span id="soloCardBadge" class="text-xs sm:text-sm font-bold uppercase tracking-wider flex items-center gap-2">
+            <i class="fa-solid fa-lightbulb"></i> Початковий рубіж • Логіка
+          </span>
+          <span id="soloProgressLabel" class="text-xs font-bold bg-white/20 px-2.5 sm:px-3 py-1 rounded-xl shrink-0">
+            Завдання 1 з 30
+          </span>
+        </div>
+
+        <div class="p-4 sm:p-8 space-y-5 sm:space-y-6">
+          <div class="bg-slate-50 rounded-2xl p-4 sm:p-6 border border-slate-200/80 min-h-[120px] sm:min-h-[130px] flex items-center justify-center">
+            <p id="soloQuestionText" class="text-base sm:text-xl font-semibold text-slate-900 leading-relaxed text-center">
+              Завантаження...
+            </p>
+          </div>
+
+          <!-- Покрокова підказка -->
+          <div id="soloHintBox" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs sm:text-sm text-amber-950">
+            <p class="font-bold text-amber-800 mb-1"><i class="fa-solid fa-compass mr-1.5"></i>Підказка (крок 1):</p>
+            <p id="soloHintText"></p>
+          </div>
+
+          <!-- Розбір розв'язання після відповіді -->
+          <div id="soloExplanationBox" class="hidden rounded-2xl p-4 sm:p-5 text-xs sm:text-sm space-y-1.5">
+            <p id="soloResultTitle" class="font-bold text-sm sm:text-base"></p>
+            <p id="soloExplanationText" class="leading-relaxed"></p>
+          </div>
+
+          <!-- Ввід відповіді та навігація -->
+          <div class="space-y-3">
+            <div id="soloInputRow" class="flex flex-col sm:flex-row gap-2.5 sm:gap-3">
+              <input type="number" inputmode="numeric" id="soloAnswerInput" placeholder="Ваша відповідь (число)..." onkeydown="if(event.key==='Enter') handleSoloEnter()" class="w-full min-w-0 min-h-[48px] px-4 py-3.5 rounded-2xl border-2 border-slate-200 focus:border-indigo-500 focus:outline-none text-base sm:text-lg font-bold text-slate-900">
+              <button type="button" id="btnSoloCheck" onclick="checkSoloAnswer()" class="w-full sm:w-auto min-h-[48px] px-6 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-bold text-base shadow-md shadow-indigo-200 disabled:shadow-none transition-all shrink-0">
+                Перевірити
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              <button type="button" id="btnSoloHint" onclick="showSoloHint()" class="min-h-[44px] px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-sm font-semibold transition-colors flex items-center justify-center gap-2">
+                <i class="fa-solid fa-wand-magic-sparkles text-amber-600"></i>
+                <span>Показати підказку</span>
+              </button>
+
+              <button type="button" id="btnSoloNext" onclick="nextSoloTask()" class="min-h-[44px] px-6 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-bold transition-colors flex items-center justify-center gap-2">
+                <span>Наступне завдання</span>
+                <i class="fa-solid fa-arrow-right"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- НИЖНІЙ КОЛОНТИТУЛ (FOOTER) -->
+  <footer class="bg-white border-t border-slate-200 py-4 px-4 mt-8">
+    <div class="max-w-7xl mx-auto text-center text-xs sm:text-sm text-slate-500 font-medium">
+      © 2026 Панова С.О. &amp; AI (Навчальний веб-тренажер) • Розроблено до методики позакласної роботи з математики (5 клас)
+    </div>
+  </footer>
+
+  <!-- МОДАЛЬНЕ ВІКНО: ПРАВИЛА ГРИ -->
+  <div id="rulesModal" onclick="if(event.target === this) toggleRulesModal(false)" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 p-5 sm:p-8 space-y-5">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-lg shrink-0">
+            <i class="fa-solid fa-book-open"></i>
+          </div>
+          <h3 class="font-display font-extrabold text-lg sm:text-xl text-slate-900">
+            Правила гри «Математична карусель»
+          </h3>
+        </div>
+        <button type="button" onclick="toggleRulesModal(false)" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors shrink-0">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Візуальна схема руху гравців -->
+      <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-3">
+        <p class="text-xs font-bold uppercase tracking-wider text-indigo-600 text-center">
+          Схема руху гравців між рубежами
+        </p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+          <div class="bg-emerald-50 border border-emerald-300 rounded-xl p-3 text-center">
+            <p class="font-bold text-emerald-900 text-sm">🟢 Початковий рубіж</p>
+            <p class="text-xs text-emerald-800 mt-1">Логічні головоломки</p>
+            <div class="mt-2 text-xs font-semibold bg-emerald-600 text-white py-1.5 px-2 rounded-lg">
+              Вірно → Гравець №1 йде на Заліковий рубіж ➔
+            </div>
+          </div>
+          <div class="bg-rose-50 border border-rose-300 rounded-xl p-3 text-center">
+            <p class="font-bold text-rose-900 text-sm">🔴 Заліковий рубіж</p>
+            <p class="text-xs text-rose-800 mt-1">Багатокрокові рівняння</p>
+            <div class="mt-2 text-xs font-semibold bg-rose-600 text-white py-1.5 px-2 rounded-lg">
+              Вірно → +3, +4, +5... балів!<br>Помилка → ⬅ Штраф у кінець черги
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <ul class="space-y-2.5 text-sm text-slate-700 leading-relaxed">
+        <li class="flex items-start gap-2.5">
+          <span class="font-bold text-indigo-600">1.</span>
+          <span>На початку всі <strong>6 гравців</strong> перебувають на <strong>Початковому рубежі</strong>. Ціль команди — першою набрати <strong>33 бали</strong> (для цього без штрафів потрібно розв’язати 6 рівнянь: 3 + 4 + 5 + 6 + 7 + 8 = 33).</span>
+        </li>
+        <li class="flex items-start gap-2.5">
+          <span class="font-bold text-emerald-600">2.</span>
+          <span><strong>Початковий рубіж:</strong> правильна відповідь делегує першого в черзі гравця на Заліковий рубіж. Помилка або «порожній аркуш» не рухають чергу — команда просто отримує нову задачу.</span>
+        </li>
+        <li class="flex items-start gap-2.5">
+          <span class="font-bold text-rose-600">3.</span>
+          <span><strong>Заліковий рубіж:</strong> працює паралельно, щойно там з’являється гравець. Усі <strong>6 гравців відповідають по черзі</strong> (ніхто не ходить двічі поспіль): після правильної відповіді гравець передає естафету наступному учаснику команди. Кожна правильна відповідь поспіль коштує дорожче: <strong>3, 4, 5, 6, 7, 8... балів</strong>.</span>
+        </li>
+        <li class="flex items-start gap-2.5">
+          <span class="font-bold text-amber-600">4.</span>
+          <span><strong>Штраф на Заліковому рубежі:</strong> у разі помилки чи пропуску бали не нараховуються, вартість задачі скидається до <strong>3 балів</strong>, а гравець повертається в кінець черги Початкового рубежу.</span>
+        </li>
+      </ul>
+
+      <div class="pt-2 text-right">
+        <button type="button" onclick="toggleRulesModal(false)" class="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm transition-colors">
+          Зрозуміло, до гри!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ЛОГІКА ЗАСТОСУНКУ (JAVASCRIPT) -->
+  <script>
+    // ==================== БАНКИ ЗАВДАНЬ (15 ЛОГІЧНИХ + 15 РІВНЯНЬ) ====================
+    const LOGIC_TASKS = [
+      {
+        id: 'L1',
+        question: 'Одне яйце вариться 5 хвилин. За скільки хвилин зваряться 4 яйця в одній каструлі?',
+        answer: 5,
+        hint: 'Чи залежить час варіння від кількості яєць, якщо всі вони киплять в одній каструлі одночасно?',
+        explanation: 'Усі 4 яйця варяться одночасно в одній каструлі, тому їм знадобиться ті самі 5 хвилин.'
+      },
+      {
+        id: 'L2',
+        question: 'У кошику 6 яблук. Їх поділили порівну між 6 учнями так, що 1 яблуко залишилося в кошику (одному учню віддали яблуко разом із кошиком). Скільки яблук отримав кожен учень?',
+        answer: 1,
+        hint: 'Поділи 6 яблук на 6 учнів. Те, що одне яблуко залишилося всередині кошика, не змінює його кількості.',
+        explanation: 'Кожен із 6 учнів отримав по 1 яблуку, просто шостий учень забрав своє яблуко разом із кошиком.'
+      },
+      {
+        id: 'L3',
+        question: 'Шнур завдовжки 15 метрів розрізали на частини по 3 метри кожна. Скільки розрізів довелося зробити?',
+        answer: 4,
+        hint: 'Спочатку обчисли, скільки шматків вийде (15 : 3), а потім згадай, що розрізів завжди на 1 менше, ніж частин.',
+        explanation: 'Вийде 15 : 3 = 5 частин. Щоб отримати 5 частин, потрібно зробити 5 − 1 = 4 розрізи.'
+      },
+      {
+        id: 'L4',
+        question: 'У сім’ї п’ять братів. У кожного з них є одна рідна сестра. Скільки всього дітей у цій сім’ї?',
+        answer: 6,
+        hint: 'Сестра у всіх п’ятьох братів спільна, а не в кожного окрема!',
+        explanation: 'У сім’ї 5 хлопців і 1 спільна для них сестра. Разом: 5 + 1 = 6 дітей.'
+      },
+      {
+        id: 'L5',
+        question: 'На березі ростуть 4 великі гілки, на кожній великій гілці по 3 маленькі, а на кожній маленькій — по 2 яблука. Скільки всього яблук на дереві?',
+        answer: 0,
+        hint: 'Уважно прочитай перші два слова умови: про яке саме дерево йдеться?',
+        explanation: 'На березі яблука не ростуть! Тому на дереві 0 яблук.'
+      },
+      {
+        id: 'L6',
+        question: 'Скільки кінців у трьох з половиною палиць?',
+        answer: 8,
+        hint: 'Кожна ціла палиця має 2 кінці. Половинка палиці — це окремий шматок, який теж має 2 кінці!',
+        explanation: '3 цілі палиці та 1 половинка — це разом 4 окремі палиці. У кожної по 2 кінці: 4 · 2 = 8 кінців.'
+      },
+      {
+        id: 'L7',
+        question: 'Равлик удень піднімається по стовпу на 3 метри, а вночі спускається на 2 метри. Висота стовпа 5 метрів. За скільки днів равлик досягне вершини, якщо почне рух зранку?',
+        answer: 3,
+        hint: 'Порахуй висоту равлика наприкінці другого дня (після двох діб), а потім додай денний підйом третього дня (+3 м).',
+        explanation: 'За 2 доби равлик підніметься на (3 − 2) · 2 = 2 метри. На 3-й день удень він проповзе ще 3 метри (2 + 3 = 5 м) і досягне вершини.'
+      },
+      {
+        id: 'L8',
+        question: 'Трійка коней пробігла 15 км. Скільки кілометрів пробіг кожен кінь?',
+        answer: 15,
+        hint: 'Коні бігли в одній упряжці поруч один з одним, а не по черзі.',
+        explanation: 'Оскільки коні бігли разом в упряжці, кожен із них подолав усі 15 км.'
+      },
+      {
+        id: 'L9',
+        question: 'Горіло 7 свічок, 5 згасли. Скільки свічок залишилося?',
+        answer: 5,
+        hint: 'Подумай, що сталося з тими свічками, які продовжували горіти, і що залишилося від тих, які вчасно загасили.',
+        explanation: 'Ті 2 свічки, що горіли далі, повністю згоріли. Залишилося 5 згаслих свічок.'
+      },
+      {
+        id: 'L10',
+        question: 'Скільки разів зустрічається цифра 5 у записі всіх натуральних чисел від 1 до 99?',
+        answer: 20,
+        hint: 'Окремо порахуй числа, де 5 стоїть у розряді одиниць (5, 15, ..., 95), і числа, де 5 у розряді десятків (50, 51, ..., 59). Не забудь, що в числі 55 дві п’ятірки!',
+        explanation: '10 разів у розряді одиниць (5, 15, 25, 35, 45, 55, 65, 75, 85, 95) та 10 разів у розряді десятків (50–59). Разом: 10 + 10 = 20 разів.'
+      },
+      {
+        id: 'L11',
+        question: 'Цеглина важить 2 кг і ще півцеглини. Скільки кілограмів важать 4 такі цеглини?',
+        answer: 16,
+        hint: 'Якщо ціла цеглина складається з двох половинок, а одна половинка + 2 кг = ціла цеглина, то скільки важить одна половинка?',
+        explanation: 'Півцеглини важить 2 кг, отже ціла цеглина важить 4 кг. Тоді 4 цеглини важать 4 · 4 = 16 кг.'
+      },
+      {
+        id: 'L12',
+        question: 'У скільки разів сходи на 7-й поверх довші від сходів на 2-й поверх того самого будинку (якщо прольоти між поверхами однакові)?',
+        answer: 6,
+        hint: 'Щоб піднятися на 2-й поверх, треба пройти 1 проліт (з 1-го на 2-й). А скільки прольотів потрібно пройти до 7-го поверху?',
+        explanation: 'На 2-й поверх веде 1 сходовий проліт, а на 7-й поверх — 6 прольотів (7 − 1 = 6). Отже, у 6 разів довші.'
+      },
+      {
+        id: 'L13',
+        question: 'У млинаря було 4 мішки борошна. У кожному мішку сиділо по 3 кішки. Скільки всього людських ніг було в млині?',
+        answer: 2,
+        hint: 'Уважно прочитай запитання: запитують саме про людські ноги, а не про лапи кішок.',
+        explanation: 'У млині з людей був лише млинар, у якого 2 ноги (у кішок — лапи).'
+      },
+      {
+        id: 'L14',
+        question: 'На стоянці було 10 транспортних засобів: легкові машини (4 колеса) і мотоцикли (2 колеса). Усього в них було 30 коліс. Скільки легкових машин було на стоянці?',
+        answer: 5,
+        hint: 'Уяви, що в кожного з 10 транспортних засобів спочатку по 2 колеса (це 20 коліс). Скільки «зайвих» коліс залишилося для легкових авто?',
+        explanation: '10 · 2 = 20 коліс. Залишається 30 − 20 = 10 коліс, по 2 додаткових на кожну машину: 10 : 2 = 5 легкових машин.'
+      },
+      {
+        id: 'L15',
+        question: 'На прямолінійній алеї посадили 10 дерев на відстані 4 метри одне від одного. Яка відстань у метрах між крайніми деревами?',
+        answer: 36,
+        hint: 'Між 10 деревами в ряду є не 10 проміжків, а на 1 менше!',
+        explanation: 'Між 10 деревами є 9 проміжків по 4 метри: 9 · 4 = 36 метрів.'
+      }
+    ];
+
+    const EQUATION_TASKS = [
+      {
+        id: 'E1',
+        equation: '(x - 15) · 4 = 120',
+        answer: 45,
+        hint: 'Невідомий вираз у дужках (x − 15) є першим множником. Поділи 120 на 4.',
+        explanation: 'x − 15 = 120 : 4 → x − 15 = 30 → x = 30 + 15 → x = 45.'
+      },
+      {
+        id: 'E2',
+        equation: '11x - 12 = 98',
+        answer: 10,
+        hint: 'Знайди невідоме зменшуване 11x: додай до різниці 98 від’ємник 12.',
+        explanation: '11x = 98 + 12 → 11x = 110 → x = 110 : 11 → x = 10.'
+      },
+      {
+        id: 'E3',
+        equation: '144 : (x + 4) = 12',
+        answer: 8,
+        hint: 'Вираз у дужках (x + 4) — це невідомий дільник. Поділи ділене 144 на частку 12.',
+        explanation: 'x + 4 = 144 : 12 → x + 4 = 12 → x = 12 − 4 → x = 8.'
+      },
+      {
+        id: 'E4',
+        equation: '5 · (20 - x) + 15 = 65',
+        answer: 10,
+        hint: 'Спочатку знайди перший доданок 5 · (20 − x), віднявши 15 від 65.',
+        explanation: '5 · (20 − x) = 65 − 15 → 5 · (20 − x) = 50 → 20 − x = 10 → x = 10.'
+      },
+      {
+        id: 'E5',
+        equation: '15x + 45 = 195',
+        answer: 10,
+        hint: 'Знайди невідомий доданок 15x: відніми 45 від суми 195.',
+        explanation: '15x = 195 − 45 → 15x = 150 → x = 150 : 15 → x = 10.'
+      },
+      {
+        id: 'E6',
+        equation: '(150 - x) : 6 = 20',
+        answer: 30,
+        hint: 'Вираз у дужках (150 − x) — це невідоме ділене. Помнож частку 20 на дільник 6.',
+        explanation: '150 − x = 20 · 6 → 150 − x = 120 → x = 150 − 120 → x = 30.'
+      },
+      {
+        id: 'E7',
+        equation: '18 + 2x = 50',
+        answer: 16,
+        hint: 'Знайди невідомий доданок 2x: відніми 18 від 50.',
+        explanation: '2x = 50 − 18 → 2x = 32 → x = 32 : 2 → x = 16.'
+      },
+      {
+        id: 'E8',
+        equation: '(x + 24) : 5 = 13',
+        answer: 41,
+        hint: 'Знайди невідоме ділене (x + 24), помноживши 13 на 5.',
+        explanation: 'x + 24 = 13 · 5 → x + 24 = 65 → x = 65 − 24 → x = 41.'
+      },
+      {
+        id: 'E9',
+        equation: '7 · (x - 8) = 63',
+        answer: 17,
+        hint: 'Знайди невідомий множник (x − 8), поділивши 63 на 7.',
+        explanation: 'x − 8 = 63 : 7 → x − 8 = 9 → x = 9 + 8 → x = 17.'
+      },
+      {
+        id: 'E10',
+        equation: '96 : (16 - x) = 8',
+        answer: 4,
+        hint: 'Знайди невідомий дільник (16 − x), поділивши 96 на 8.',
+        explanation: '16 − x = 96 : 8 → 16 − x = 12 → x = 16 − 12 → x = 4.'
+      },
+      {
+        id: 'E11',
+        equation: '4x + 3x - 14 = 56',
+        answer: 10,
+        hint: 'Спрости ліву частину: додай 4x + 3x, а потім знайди невідоме зменшуване 7x.',
+        explanation: '7x − 14 = 56 → 7x = 56 + 14 → 7x = 70 → x = 10.'
+      },
+      {
+        id: 'E12',
+        equation: '100 - 3 · (x + 5) = 55',
+        answer: 10,
+        hint: 'Вираз 3 · (x + 5) — це невідомий від’ємник. Відніми 55 від 100.',
+        explanation: '3 · (x + 5) = 100 − 55 → 3 · (x + 5) = 45 → x + 5 = 15 → x = 10.'
+      },
+      {
+        id: 'E13',
+        equation: '(2x - 6) · 5 = 70',
+        answer: 10,
+        hint: 'Спочатку знайди вираз у дужках (2x − 6), поділивши 70 на 5.',
+        explanation: '2x − 6 = 70 : 5 → 2x − 6 = 14 → 2x = 20 → x = 10.'
+      },
+      {
+        id: 'E14',
+        equation: '84 : x + 19 = 31',
+        answer: 7,
+        hint: 'Знайди невідомий доданок 84 : x, віднявши 19 від 31.',
+        explanation: '84 : x = 31 − 19 → 84 : x = 12 → x = 84 : 12 → x = 7.'
+      },
+      {
+        id: 'E15',
+        equation: '9x - 4x + 17 = 62',
+        answer: 9,
+        hint: 'Спрости вираз із x: 9x − 4x = 5x. Потім відніми 17 від 62.',
+        explanation: '5x + 17 = 62 → 5x = 62 − 17 → 5x = 45 → x = 9.'
+      }
+    ];
+
+    // Безпечне екранування HTML-символів
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Функція перемішування масиву (алгоритм Фішера — Єйтса)
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    // ==================== СТАН КОМАНДНОЇ ГРИ ====================
+    const DEFAULT_ROLES = ['Капітан', 'Обчислювач', 'Аналітик', 'Логік', 'Стратег', 'Експерт'];
+    let setupPlayers = DEFAULT_ROLES.map((name, idx) => ({ id: idx + 1, name }));
+    let currentMode = 'team';
+
+    let teamState = {
+      score: 0,
+      targetScore: 33,
+      creditStreakValue: 3, // Прогресивна вартість: 3, 4, 5, 6, 7, 8...
+      startQueue: [],
+      creditQueue: [],
+      creditPlayedQueue: [], // Гравці, які вже відповіли в поточному колі на Заліковому рубежі
+      creditRound: 1,
+      logicPool: [],
+      equationPool: [],
+      currentLogicTask: null,
+      currentEquationTask: null,
+      startSolvedCount: 0,
+      creditSolvedCount: 0,
+      penaltiesCount: 0,
+      secondsElapsed: 0,
+      timerInterval: null,
+      isGameActive: false,
+      logs: []
+    };
+
+    // ==================== ІНІЦІАЛІЗАЦІЯ ПЕРЕДСТАРТОВОЇ ЧЕРГИ ====================
+    function renderSetupPlayers() {
+      const container = document.getElementById('setupPlayersList');
+      container.innerHTML = setupPlayers.map((player, index) => `
+        <div class="flex items-center gap-2 sm:gap-3 bg-slate-50 border border-slate-200 rounded-2xl p-2 sm:p-3 transition-all hover:border-indigo-300">
+          <span class="w-9 h-9 rounded-xl bg-indigo-600 text-white font-display font-extrabold text-sm flex items-center justify-center shrink-0">
+            №${index + 1}
+          </span>
+          <input type="text" value="${escapeHtml(player.name)}" maxlength="20"
+            oninput="liveUpdateSetupPlayerName(${index}, this.value)"
+            onchange="finalizeSetupPlayerName(${index}, this.value)"
+            class="w-full min-w-0 min-h-[42px] bg-white border border-slate-200 focus:border-indigo-500 focus:outline-none rounded-xl px-3 sm:px-3.5 py-2 text-base font-semibold text-slate-800"
+            placeholder="Ім'я гравця №${index + 1}">
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" onclick="moveSetupPlayer(${index}, -1)" ${index === 0 ? 'disabled' : ''}
+              class="w-10 h-10 sm:w-9 sm:h-9 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 text-slate-600 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center transition-colors"
+              title="Підняти вище в черзі">
+              <i class="fa-solid fa-arrow-up text-xs"></i>
+            </button>
+            <button type="button" onclick="moveSetupPlayer(${index}, 1)" ${index === setupPlayers.length - 1 ? 'disabled' : ''}
+              class="w-10 h-10 sm:w-9 sm:h-9 rounded-xl border border-slate-200 bg-white hover:bg-indigo-50 text-slate-600 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center transition-colors"
+              title="Опустити нижче в черзі">
+              <i class="fa-solid fa-arrow-down text-xs"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function liveUpdateSetupPlayerName(index, val) {
+      setupPlayers[index].name = val;
+    }
+
+    function finalizeSetupPlayerName(index, val) {
+      const cleaned = val.trim();
+      setupPlayers[index].name = cleaned || `Гравець ${index + 1}`;
+      renderSetupPlayers();
+    }
+
+    function moveSetupPlayer(index, direction) {
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= setupPlayers.length) return;
+      [setupPlayers[index], setupPlayers[targetIndex]] = [setupPlayers[targetIndex], setupPlayers[index]];
+      renderSetupPlayers();
+    }
+
+    function resetDefaultPlayers() {
+      setupPlayers = DEFAULT_ROLES.map((name, idx) => ({ id: idx + 1, name }));
+      renderSetupPlayers();
+    }
+
+    // ==================== КЕРУВАННЯ ТАЙМЕРОМ ====================
+    function startTeamTimer() {
+      clearInterval(teamState.timerInterval);
+      teamState.timerInterval = setInterval(() => {
+        teamState.secondsElapsed++;
+        document.getElementById('teamTimerDisplay').textContent = formatTime(teamState.secondsElapsed);
+      }, 1000);
+    }
+
+    function pauseTeamTimer() {
+      clearInterval(teamState.timerInterval);
+      teamState.timerInterval = null;
+    }
+
+    // ==================== ЗАПУСК ТА МЕХАНІКА КОМАНДНОЇ ГРИ ====================
+    function startTeamGame() {
+      const orderedQueue = setupPlayers.map((p, i) => ({
+        num: i + 1,
+        name: p.name.trim() || `Гравець ${i + 1}`
+      }));
+
+      pauseTeamTimer();
+      hideToast();
+
+      teamState = {
+        score: 0,
+        targetScore: 33,
+        creditStreakValue: 3,
+        startQueue: [...orderedQueue],
+        creditQueue: [],
+        creditPlayedQueue: [],
+        creditRound: 1,
+        logicPool: shuffleArray(LOGIC_TASKS),
+        equationPool: shuffleArray(EQUATION_TASKS),
+        currentLogicTask: null,
+        currentEquationTask: null,
+        startSolvedCount: 0,
+        creditSolvedCount: 0,
+        penaltiesCount: 0,
+        secondsElapsed: 0,
+        timerInterval: null,
+        isGameActive: true,
+        logs: []
+      };
+
+      // Скидання відображення таймера одразу на 00:00
+      document.getElementById('teamTimerDisplay').textContent = '00:00';
+
+      // Перемикання екранів
+      document.getElementById('teamSetupView').classList.add('hidden');
+      document.getElementById('teamVictoryView').classList.add('hidden');
+      document.getElementById('teamGameView').classList.remove('hidden');
+
+      // Завантаження перших задач
+      loadNextStartTask();
+      loadNextCreditTask();
+
+      addLog('Гру розпочато! Усі 6 гравців стартують на Початковому рубежі. Ціль — 33 бали.', 'info');
+      updateTeamUI();
+
+      // Запуск таймера
+      startTeamTimer();
+      document.getElementById('startAnswerInput').focus();
+    }
+
+    function restartTeamSetup() {
+      pauseTeamTimer();
+      teamState.isGameActive = false;
+      hideToast();
+      document.getElementById('teamGameView').classList.add('hidden');
+      document.getElementById('teamVictoryView').classList.add('hidden');
+      document.getElementById('teamSetupView').classList.remove('hidden');
+      renderSetupPlayers();
+    }
+
+    function getNextTaskFromPool(poolKey, masterBank, excludeTask) {
+      if (teamState[poolKey].length === 0) {
+        teamState[poolKey] = shuffleArray(masterBank);
+        if (excludeTask && teamState[poolKey].length > 1 && teamState[poolKey][teamState[poolKey].length - 1].id === excludeTask.id) {
+          const last = teamState[poolKey].pop();
+          teamState[poolKey].unshift(last);
+        }
+      }
+      return teamState[poolKey].pop();
+    }
+
+    function loadNextStartTask() {
+      teamState.currentLogicTask = getNextTaskFromPool('logicPool', LOGIC_TASKS, teamState.currentLogicTask);
+      document.getElementById('startTaskText').textContent = teamState.currentLogicTask.question;
+      document.getElementById('startAnswerInput').value = '';
+      hideFeedback('startFeedbackBox');
+    }
+
+    function loadNextCreditTask() {
+      teamState.currentEquationTask = getNextTaskFromPool('equationPool', EQUATION_TASKS, teamState.currentEquationTask);
+      document.getElementById('creditEquationText').textContent = teamState.currentEquationTask.equation;
+      document.getElementById('creditAnswerInput').value = '';
+      hideFeedback('creditFeedbackBox');
+    }
+
+    // --- Дії на Початковому рубежі (Логіка) ---
+    function submitStartAnswer() {
+      const inputEl = document.getElementById('startAnswerInput');
+      const rawVal = inputEl.value.trim();
+      if (rawVal === '') {
+        showFeedback('startFeedbackBox', 'Введіть числову відповідь перед перевіркою!', 'warning');
+        inputEl.focus();
+        return;
+      }
+
+      const userAns = Number(rawVal);
+      if (!Number.isFinite(userAns)) {
+        showFeedback('startFeedbackBox', 'Будь ласка, введіть коректне ціле число!', 'warning');
+        inputEl.focus();
+        return;
+      }
+
+      const task = teamState.currentLogicTask;
+
+      if (userAns === task.answer) {
+        teamState.startSolvedCount++;
+        const wasCreditEmpty = teamState.creditQueue.length === 0;
+        if (teamState.startQueue.length > 0) {
+          const movedPlayer = teamState.startQueue.shift();
+          teamState.creditQueue.push(movedPlayer);
+          showToast(
+            `✅ Правильно (${task.answer})! Гравець №${movedPlayer.num} (${movedPlayer.name}) переходить на Заліковий рубіж!`,
+            'success'
+          );
+          addLog(`Гравець №${movedPlayer.num} (${movedPlayer.name}) перейшов на Заліковий рубіж!`, 'start-success');
+        } else {
+          showToast(
+            `✅ Правильно (${task.answer})! Усі гравці вже на Заліковому рубежі.`,
+            'success'
+          );
+          addLog(`Початковий рубіж: розв'язано додаткову задачу (усі гравці вже на заліку).`, 'start-success');
+        }
+        loadNextStartTask();
+        updateTeamUI();
+        if (wasCreditEmpty && teamState.creditQueue.length > 0) {
+          document.getElementById('creditAnswerInput').focus();
+        } else {
+          inputEl.focus();
+        }
+      } else {
+        showToast(
+          `❌ Помилка! Черга не рухається — отримано нову задачу.`,
+          'error'
+        );
+        addLog(`Початковий рубіж: помилка. Черга залишилася без змін.`, 'neutral');
+        loadNextStartTask();
+        updateTeamUI();
+        inputEl.focus();
+      }
+    }
+
+    function showStartHint() {
+      if (!teamState.currentLogicTask) return;
+      showFeedback(
+        'startFeedbackBox',
+        `💡 Підказка (крок 1): ${teamState.currentLogicTask.hint}`,
+        'warning'
+      );
+    }
+
+    function skipStartTask() {
+      showToast(
+        `📄 Здано порожній аркуш. Черга не рухається — отримано нову задачу.`,
+        'neutral'
+      );
+      addLog(`Початковий рубіж: задачу пропущено (порожній аркуш).`, 'neutral');
+      loadNextStartTask();
+      updateTeamUI();
+      document.getElementById('startAnswerInput').focus();
+    }
+
+    // --- Дії на Заліковому рубежі (Рівняння) ---
+    function submitCreditAnswer() {
+      if (teamState.creditQueue.length === 0) return;
+
+      const inputEl = document.getElementById('creditAnswerInput');
+      const rawVal = inputEl.value.trim();
+      if (rawVal === '') {
+        showFeedback('creditFeedbackBox', 'Введіть значення x перед перевіркою!', 'warning');
+        inputEl.focus();
+        return;
+      }
+
+      const userAns = Number(rawVal);
+      if (!Number.isFinite(userAns)) {
+        showFeedback('creditFeedbackBox', 'Будь ласка, введіть коректне ціле число!', 'warning');
+        inputEl.focus();
+        return;
+      }
+
+      const task = teamState.currentEquationTask;
+      const activePlayer = teamState.creditQueue[0];
+
+      if (userAns === task.answer) {
+        const earnedPoints = teamState.creditStreakValue;
+        teamState.score = Math.min(teamState.targetScore, teamState.score + earnedPoints);
+        teamState.creditSolvedCount++;
+        teamState.creditStreakValue++; // Наступна задача коштуватиме на 1 бал більше
+
+        // Гравець виконав свій хід у поточному колі та передає естафету наступному
+        const finishedPlayer = teamState.creditQueue.shift();
+        teamState.creditPlayedQueue.push(finishedPlayer);
+
+        // Якщо всі 6 гравців пройшли коло на Заліковому рубежі, а 33 бали ще не набрано — відкриваємо нове коло по черзі
+        let newRoundStarted = false;
+        if (teamState.creditQueue.length === 0 && teamState.startQueue.length === 0 && teamState.creditPlayedQueue.length > 0) {
+          const nextRoundQueue = [...teamState.creditPlayedQueue].sort((a, b) => a.num - b.num);
+          // Гарантуємо, що гравець, який щойно відповів, не ходитиме двічі поспіль на стику кіл
+          if (nextRoundQueue.length > 1 && nextRoundQueue[0].num === finishedPlayer.num) {
+            nextRoundQueue.push(nextRoundQueue.shift());
+          }
+          teamState.creditQueue = nextRoundQueue;
+          teamState.creditPlayedQueue = [];
+          teamState.creditRound++;
+          newRoundStarted = true;
+        }
+
+        showToast(
+          `🎉 Блискуче! x = ${task.answer}. +${earnedPoints} ${pluralizePoints(earnedPoints)}! Наступна коштує ${teamState.creditStreakValue} ${pluralizePoints(teamState.creditStreakValue)}.`,
+          'success'
+        );
+        addLog(`Заліковий рубіж (№${activePlayer.num} ${activePlayer.name}): +${earnedPoints} ${pluralizePoints(earnedPoints)}! (Рахунок: ${teamState.score}/${teamState.targetScore})`, 'credit-success');
+        if (newRoundStarted && teamState.score < teamState.targetScore) {
+          addLog(`Усі гравці пройшли коло! Розпочато коло №${teamState.creditRound} на Заліковому рубежі.`, 'info');
+        }
+
+        loadNextCreditTask();
+        updateTeamUI();
+
+        // Перевірка умови перемоги
+        if (teamState.score >= teamState.targetScore) {
+          finishTeamGame();
+        } else if (teamState.creditQueue.length > 0) {
+          inputEl.focus();
+        } else {
+          document.getElementById('startAnswerInput').focus();
+        }
+      } else {
+        // Штрафне повернення в кінець черги Початкового рубежу
+        teamState.penaltiesCount++;
+        teamState.creditStreakValue = 3; // Скидання прогресивної шкали до 3 балів
+        const penalizedPlayer = teamState.creditQueue.shift();
+        teamState.startQueue.push(penalizedPlayer);
+
+        showToast(
+          `⚠️ Помилка! 0 балів. Гравець №${penalizedPlayer.num} (${penalizedPlayer.name}) повертається на Початковий рубіж.`,
+          'error'
+        );
+        addLog(`Штраф! Гравець №${penalizedPlayer.num} (${penalizedPlayer.name}) повернувся на Початковий рубіж.`, 'penalty');
+
+        loadNextCreditTask();
+        updateTeamUI();
+        if (teamState.creditQueue.length > 0) {
+          inputEl.focus();
+        } else {
+          document.getElementById('startAnswerInput').focus();
+        }
+      }
+    }
+
+    function showCreditHint() {
+      if (!teamState.currentEquationTask) return;
+      showFeedback(
+        'creditFeedbackBox',
+        `💡 Перший крок: ${teamState.currentEquationTask.hint}`,
+        'warning'
+      );
+    }
+
+    function skipCreditTask() {
+      if (teamState.creditQueue.length === 0) return;
+      teamState.penaltiesCount++;
+      teamState.creditStreakValue = 3;
+      const penalizedPlayer = teamState.creditQueue.shift();
+      teamState.startQueue.push(penalizedPlayer);
+
+      showToast(
+        `📄 Пропуск прирівнюється до помилки. Гравець №${penalizedPlayer.num} (${penalizedPlayer.name}) повернувся на Початковий рубіж.`,
+        'error'
+      );
+      addLog(`Пропуск на заліку: Гравець №${penalizedPlayer.num} (${penalizedPlayer.name}) повернувся на Початковий рубіж.`, 'penalty');
+
+      loadNextCreditTask();
+      updateTeamUI();
+      if (teamState.creditQueue.length > 0) {
+        document.getElementById('creditAnswerInput').focus();
+      } else {
+        document.getElementById('startAnswerInput').focus();
+      }
+    }
+
+    // ==================== ОНОВЛЕННЯ ІНТЕРФЕЙСУ КОМАНДНОЇ ГРИ ====================
+    function updateTeamUI() {
+      // Рахунок та прогрес-бар
+      document.getElementById('teamScoreDisplay').textContent = teamState.score;
+      const pct = Math.min(100, Math.round((teamState.score / teamState.targetScore) * 100));
+      document.getElementById('teamProgressBar').style.width = `${pct}%`;
+
+      // Лічильники
+      document.getElementById('teamCorrectDisplay').textContent = teamState.startSolvedCount + teamState.creditSolvedCount;
+      document.getElementById('teamPenaltyDisplay').textContent = teamState.penaltiesCount;
+      document.getElementById('creditPointsBadge').textContent = `Вартість: +${teamState.creditStreakValue} ${pluralizePoints(teamState.creditStreakValue)}`;
+
+      // Візуалізація Зони А (Початковий рубіж)
+      const startTokensEl = document.getElementById('startZoneTokens');
+      document.getElementById('startZoneCountBadge').textContent = `${teamState.startQueue.length} ${pluralizePlayers(teamState.startQueue.length)}`;
+
+      if (teamState.startQueue.length === 0) {
+        startTokensEl.innerHTML = `
+          <p class="text-xs sm:text-sm text-emerald-800/80 italic">
+            Усі гравці перейшли на Заліковий рубіж! Можна розв’язувати задачі для тренування.
+          </p>
+        `;
+        document.getElementById('startActivePlayerLabel').innerHTML = `<span>Вільний мікрофон команди</span>`;
+      } else {
+        startTokensEl.innerHTML = teamState.startQueue.map((p, idx) => `
+          <div class="token-animate ${idx === 0 ? 'active-leader ring-2 ring-emerald-600 bg-emerald-600 text-white shadow-md' : 'bg-white text-emerald-950 border border-emerald-300'} px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-bold flex items-center gap-1.5">
+            <span class="${idx === 0 ? 'bg-white text-emerald-700' : 'bg-emerald-100 text-emerald-800'} w-5 h-5 rounded-full text-[11px] flex items-center justify-center font-extrabold shrink-0">
+              ${p.num}
+            </span>
+            <span>${escapeHtml(p.name)}</span>
+            ${idx === 0 ? '<i class="fa-solid fa-star text-amber-300 text-[10px] ml-0.5" title="Перший у черзі"></i>' : ''}
+          </div>
+        `).join('');
+        const firstStart = teamState.startQueue[0];
+        document.getElementById('startActivePlayerLabel').innerHTML = `
+          <span class="bg-emerald-600 text-white text-xs px-2 py-0.5 rounded-lg">№${firstStart.num}</span>
+          <span>${escapeHtml(firstStart.name)}</span>
+        `;
+      }
+
+      // Візуалізація Зони Б (Заліковий рубіж)
+      const creditTokensEl = document.getElementById('creditZoneTokens');
+      const totalOnCredit = teamState.creditQueue.length + teamState.creditPlayedQueue.length;
+      document.getElementById('creditZoneCountBadge').textContent = `${totalOnCredit} ${pluralizePlayers(totalOnCredit)}`;
+
+      const creditLocked = document.getElementById('creditLockedOverlay');
+      const creditBody = document.getElementById('creditCardBody');
+
+      if (totalOnCredit === 0) {
+        creditTokensEl.innerHTML = `
+          <p class="text-xs sm:text-sm text-rose-800/80 italic">
+            Розв’яжіть задачу на Початковому рубежі, щоб делегувати гравця №1 сюди!
+          </p>
+        `;
+      } else {
+        const waitingHtml = teamState.creditQueue.map((p, idx) => `
+          <div class="token-animate ${idx === 0 ? 'active-leader ring-2 ring-rose-600 bg-rose-600 text-white shadow-md' : 'bg-white text-rose-950 border border-rose-300'} px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-bold flex items-center gap-1.5">
+            <span class="${idx === 0 ? 'bg-white text-rose-700' : 'bg-rose-100 text-rose-800'} w-5 h-5 rounded-full text-[11px] flex items-center justify-center font-extrabold shrink-0">
+              ${p.num}
+            </span>
+            <span>${escapeHtml(p.name)}</span>
+            ${idx === 0 ? '<i class="fa-solid fa-bolt text-amber-300 text-[10px] ml-0.5" title="Відповідає зараз"></i>' : ''}
+          </div>
+        `).join('');
+
+        const playedHtml = teamState.creditPlayedQueue.map(p => `
+          <div class="bg-white/75 text-slate-600 border border-emerald-300 px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-semibold flex items-center gap-1.5" title="Вже відповів у цьому колі">
+            <span class="bg-emerald-100 text-emerald-800 w-5 h-5 rounded-full text-[11px] flex items-center justify-center font-extrabold shrink-0">
+              ${p.num}
+            </span>
+            <span>${escapeHtml(p.name)}</span>
+            <i class="fa-solid fa-check text-emerald-600 text-[11px] ml-0.5"></i>
+          </div>
+        `).join('');
+
+        creditTokensEl.innerHTML = waitingHtml + playedHtml;
+      }
+
+      if (teamState.creditQueue.length === 0) {
+        const lockedTitle = document.getElementById('creditLockedTitle');
+        const lockedDesc = document.getElementById('creditLockedDesc');
+        const nextFromStart = teamState.startQueue[0];
+
+        if (teamState.creditPlayedQueue.length > 0 && nextFromStart) {
+          lockedTitle.textContent = 'Передаємо естафету наступному гравцю';
+          lockedDesc.innerHTML = `Усі присутні на Заліковому рубежі вже виконали свій хід у цьому колі. Розв’яжіть задачу на <span class="font-bold text-emerald-700">Початковому рубежі</span>, щоб делегувати гравця <span class="font-bold text-slate-900">№${nextFromStart.num} (${escapeHtml(nextFromStart.name)})</span>!`;
+        } else {
+          lockedTitle.textContent = 'Рубіж очікує гравців';
+          lockedDesc.innerHTML = `Зараз на Заліковому рубежі немає жодного учасника. Розв’яжіть задачу на <span class="font-bold text-emerald-700">Початковому рубежі</span>, щоб делегувати туди гравця №1!`;
+        }
+
+        creditLocked.classList.remove('hidden');
+        creditBody.classList.add('hidden');
+        creditBody.classList.remove('flex');
+      } else {
+        creditLocked.classList.add('hidden');
+        creditBody.classList.remove('hidden');
+        creditBody.classList.add('flex');
+
+        const firstCredit = teamState.creditQueue[0];
+        document.getElementById('creditActivePlayerLabel').innerHTML = `
+          <span class="bg-rose-600 text-white text-xs px-2 py-0.5 rounded-lg">№${firstCredit.num}</span>
+          <span>${escapeHtml(firstCredit.name)}</span>
+        `;
+      }
+    }
+
+    function finishTeamGame() {
+      pauseTeamTimer();
+      teamState.isGameActive = false;
+      document.getElementById('teamGameView').classList.add('hidden');
+      document.getElementById('teamVictoryView').classList.remove('hidden');
+
+      document.getElementById('vicTime').textContent = formatTime(teamState.secondsElapsed);
+      document.getElementById('vicStartSolved').textContent = teamState.startSolvedCount;
+      document.getElementById('vicCreditSolved').textContent = teamState.creditSolvedCount;
+      document.getElementById('vicPenalties').textContent = teamState.penaltiesCount;
+
+      let rank = 'Гросмейстери математики';
+      if (teamState.penaltiesCount === 0) {
+        rank = 'Бездоганні стратеги (0 штрафів!)';
+      } else if (teamState.penaltiesCount <= 2) {
+        rank = 'Майстри швидкого рахунку';
+      } else {
+        rank = 'Наполегливі дослідники';
+      }
+      document.getElementById('victoryRankBadge').textContent = rank;
+    }
+
+    // ==================== ЖУРНАЛ ПОДІЙ ТА ПОВІДОМЛЕННЯ ====================
+    function addLog(text, type) {
+      const timeStr = formatTime(teamState.secondsElapsed);
+      teamState.logs.unshift({ time: timeStr, text, type });
+      if (teamState.logs.length > 5) teamState.logs.pop();
+
+      const badgeColors = {
+        'start-success': 'bg-emerald-100 text-emerald-800 border-emerald-200',
+        'credit-success': 'bg-rose-100 text-rose-800 border-rose-200',
+        'penalty': 'bg-amber-100 text-amber-900 border-amber-300',
+        'neutral': 'bg-slate-100 text-slate-700 border-slate-200',
+        'info': 'bg-indigo-100 text-indigo-800 border-indigo-200'
+      };
+
+      const logList = document.getElementById('eventLogList');
+      logList.innerHTML = teamState.logs.map(item => `
+        <div class="flex items-start sm:items-center gap-2.5 px-3 py-2 rounded-xl border ${badgeColors[item.type] || badgeColors.info}">
+          <span class="font-mono font-bold text-[11px] opacity-75 shrink-0 mt-0.5 sm:mt-0">${item.time}</span>
+          <span class="font-medium break-words">${escapeHtml(item.text)}</span>
+        </div>
+      `).join('');
+    }
+
+    function showFeedback(elementId, message, type) {
+      const box = document.getElementById(elementId);
+      box.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-900', 'border-emerald-200', 'bg-rose-50', 'text-rose-900', 'border-rose-200', 'bg-amber-50', 'text-amber-950', 'border-amber-200', 'bg-slate-100', 'text-slate-700', 'border-slate-200');
+      box.classList.add('border');
+
+      if (type === 'success') {
+        box.classList.add('bg-emerald-50', 'text-emerald-900', 'border-emerald-200');
+      } else if (type === 'error') {
+        box.classList.add('bg-rose-50', 'text-rose-900', 'border-rose-200');
+      } else if (type === 'warning') {
+        box.classList.add('bg-amber-50', 'text-amber-950', 'border-amber-200');
+      } else {
+        box.classList.add('bg-slate-100', 'text-slate-700', 'border-slate-200');
+      }
+      box.textContent = message;
+    }
+
+    function hideFeedback(elementId) {
+      document.getElementById(elementId).classList.add('hidden');
+    }
+
+    let toastTimeout = null;
+    function showToast(message, type) {
+      const container = document.getElementById('toastContainer');
+      const box = document.getElementById('toastBox');
+      const text = document.getElementById('toastText');
+
+      clearTimeout(toastTimeout);
+      box.className = 'pointer-events-auto rounded-2xl px-4 py-3 shadow-xl border text-xs sm:text-sm font-semibold flex items-start justify-between gap-3 transition-all';
+
+      if (type === 'success') {
+        box.classList.add('bg-emerald-600', 'text-white', 'border-emerald-700');
+      } else if (type === 'error') {
+        box.classList.add('bg-rose-600', 'text-white', 'border-rose-700');
+      } else {
+        box.classList.add('bg-slate-800', 'text-white', 'border-slate-900');
+      }
+
+      text.textContent = message;
+      container.classList.remove('hidden');
+
+      toastTimeout = setTimeout(() => {
+        hideToast();
+      }, 2800);
+    }
+
+    function hideToast() {
+      clearTimeout(toastTimeout);
+      document.getElementById('toastContainer').classList.add('hidden');
+    }
+
+    function scrollToCard(cardId) {
+      const el = document.getElementById(cardId);
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const input = el.querySelector('input[type="number"]');
+      if (input) {
+        setTimeout(() => input.focus(), 250);
+      }
+    }
+
+    // ==================== РЕЖИМ 2: ІНДИВІДУАЛЬНИЙ ТРЕНАЖЕР ====================
+    let soloState = {
+      category: 'all',
+      tasks: [],
+      currentIndex: 0,
+      solvedIds: new Set(),
+      answeredCurrent: false
+    };
+
+    function setSoloCategory(cat) {
+      soloState.category = cat;
+      soloState.currentIndex = 0;
+      soloState.answeredCurrent = false;
+
+      const filters = {
+        all: document.getElementById('filterAll'),
+        logic: document.getElementById('filterLogic'),
+        equation: document.getElementById('filterEq')
+      };
+
+      Object.keys(filters).forEach(key => {
+        const btn = filters[key];
+        if (key === cat) {
+          btn.className = 'min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold border-2 border-indigo-600 bg-indigo-600 text-white transition-all';
+        } else {
+          btn.className = 'min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold border-2 border-slate-200 bg-white text-slate-700 hover:border-indigo-300 transition-all';
+        }
+      });
+
+      const taggedLogic = LOGIC_TASKS.map(t => ({ ...t, kind: 'logic' }));
+      const taggedEq = EQUATION_TASKS.map(t => ({ ...t, kind: 'equation' }));
+
+      if (cat === 'logic') {
+        soloState.tasks = shuffleArray(taggedLogic);
+      } else if (cat === 'equation') {
+        soloState.tasks = shuffleArray(taggedEq);
+      } else {
+        soloState.tasks = shuffleArray([...taggedLogic, ...taggedEq]);
+      }
+
+      document.getElementById('soloTotalCount').textContent = soloState.tasks.length;
+      updateSoloSolvedCounter();
+      renderSoloTask();
+    }
+
+    function resetSoloProgress() {
+      soloState.solvedIds.clear();
+      setSoloCategory(soloState.category);
+    }
+
+    function updateSoloSolvedCounter() {
+      const relevantCount = soloState.tasks.filter(t => soloState.solvedIds.has(t.id)).length;
+      document.getElementById('soloSolvedCount').textContent = relevantCount;
+    }
+
+    function renderSoloTask() {
+      const task = soloState.tasks[soloState.currentIndex];
+      soloState.answeredCurrent = false;
+
+      const header = document.getElementById('soloCardHeader');
+      const badge = document.getElementById('soloCardBadge');
+      const card = document.getElementById('soloTaskCard');
+
+      if (task.kind === 'logic') {
+        header.className = 'bg-gradient-to-r from-emerald-600 to-teal-600 px-4 sm:px-6 py-3.5 sm:py-4 text-white flex items-center justify-between gap-2';
+        card.className = 'bg-white rounded-3xl border-2 border-emerald-300 shadow-sm overflow-hidden';
+        badge.innerHTML = '<i class="fa-solid fa-lightbulb text-amber-300"></i> Початковий рубіж • Логіка';
+        document.getElementById('soloQuestionText').textContent = task.question;
+        document.getElementById('soloQuestionText').className = 'text-base sm:text-xl font-semibold text-slate-900 leading-relaxed text-left';
+      } else {
+        header.className = 'bg-gradient-to-r from-rose-600 to-pink-600 px-4 sm:px-6 py-3.5 sm:py-4 text-white flex items-center justify-between gap-2';
+        card.className = 'bg-white rounded-3xl border-2 border-rose-300 shadow-sm overflow-hidden';
+        badge.innerHTML = '<i class="fa-solid fa-fire text-amber-300"></i> Заліковий рубіж • Рівняння';
+        document.getElementById('soloQuestionText').textContent = `Розв’яжіть рівняння:   ${task.equation}`;
+        document.getElementById('soloQuestionText').className = 'font-display text-xl sm:text-3xl font-extrabold text-slate-900 text-center break-words max-w-full';
+      }
+
+      document.getElementById('soloProgressLabel').textContent = `Завдання ${soloState.currentIndex + 1} з ${soloState.tasks.length}`;
+      const inputEl = document.getElementById('soloAnswerInput');
+      inputEl.value = '';
+      inputEl.disabled = false;
+      document.getElementById('btnSoloCheck').disabled = false;
+      document.getElementById('soloHintBox').classList.add('hidden');
+      document.getElementById('soloExplanationBox').classList.add('hidden');
+      inputEl.focus();
+    }
+
+    function showSoloHint() {
+      const task = soloState.tasks[soloState.currentIndex];
+      document.getElementById('soloHintText').textContent = task.hint;
+      document.getElementById('soloHintBox').classList.remove('hidden');
+    }
+
+    function handleSoloEnter() {
+      if (soloState.answeredCurrent) {
+        nextSoloTask();
+      } else {
+        checkSoloAnswer();
+      }
+    }
+
+    function checkSoloAnswer() {
+      if (soloState.answeredCurrent) return;
+      const inputEl = document.getElementById('soloAnswerInput');
+      const rawVal = inputEl.value.trim();
+      if (rawVal === '') {
+        inputEl.focus();
+        return;
+      }
+
+      const userAns = Number(rawVal);
+      if (!Number.isFinite(userAns)) {
+        inputEl.focus();
+        return;
+      }
+
+      soloState.answeredCurrent = true;
+      const task = soloState.tasks[soloState.currentIndex];
+      const expBox = document.getElementById('soloExplanationBox');
+      const resTitle = document.getElementById('soloResultTitle');
+      const expText = document.getElementById('soloExplanationText');
+
+      expBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-950', 'bg-rose-50', 'border-rose-200', 'text-rose-950');
+      expBox.classList.add('border');
+
+      if (userAns === task.answer) {
+        soloState.solvedIds.add(task.id);
+        updateSoloSolvedCounter();
+        expBox.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-950');
+        resTitle.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mr-1.5"></i>Правильно! Відповідь: ${task.answer}`;
+      } else {
+        expBox.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-950');
+        resTitle.innerHTML = `<i class="fa-solid fa-circle-xmark text-rose-600 mr-1.5"></i>Не зовсім так. Правильна відповідь: ${task.answer}`;
+      }
+
+      expText.textContent = `Розбір розв’язання: ${task.explanation}`;
+      inputEl.disabled = true;
+      document.getElementById('btnSoloCheck').disabled = true;
+      document.getElementById('btnSoloNext').focus();
+    }
+
+    function nextSoloTask() {
+      soloState.currentIndex = (soloState.currentIndex + 1) % soloState.tasks.length;
+      renderSoloTask();
+    }
+
+    // ==================== НАВІГАЦІЯ ТА ДОПОМІЖНІ ФУНКЦІЇ ====================
+    function switchMode(mode) {
+      currentMode = mode;
+      hideToast();
+      const teamSec = document.getElementById('teamModeSection');
+      const soloSec = document.getElementById('soloModeSection');
+      const btnTeam = document.getElementById('btnModeTeam');
+      const btnSolo = document.getElementById('btnModeSolo');
+
+      if (mode === 'team') {
+        teamSec.classList.remove('hidden');
+        soloSec.classList.add('hidden');
+        btnTeam.className = 'min-h-[42px] px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 bg-indigo-600 text-white shadow-sm';
+        btnSolo.className = 'min-h-[42px] px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900';
+        if (teamState.isGameActive) {
+          startTeamTimer();
+        }
+      } else {
+        pauseTeamTimer();
+        teamSec.classList.add('hidden');
+        soloSec.classList.remove('hidden');
+        btnSolo.className = 'min-h-[42px] px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 bg-indigo-600 text-white shadow-sm';
+        btnTeam.className = 'min-h-[42px] px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900';
+        if (soloState.tasks.length === 0) {
+          setSoloCategory('all');
+        }
+      }
+    }
+
+    function toggleRulesModal(show) {
+      const modal = document.getElementById('rulesModal');
+      if (show) {
+        modal.classList.remove('hidden');
+        if (teamState.isGameActive) {
+          pauseTeamTimer();
+        }
+      } else {
+        modal.classList.add('hidden');
+        if (teamState.isGameActive && currentMode === 'team') {
+          startTeamTimer();
+        }
+      }
+    }
+
+    function formatTime(totalSeconds) {
+      const mins = String(Math.floor(totalSeconds / 60)).padStart(2, '0');
+      const secs = String(totalSeconds % 60).padStart(2, '0');
+      return `${mins}:${secs}`;
+    }
+
+    function pluralizePlayers(count) {
+      if (count === 1) return 'гравець';
+      if (count >= 2 && count <= 4) return 'гравці';
+      return 'гравців';
+    }
+
+    function pluralizePoints(count) {
+      const mod100 = count % 100;
+      const mod10 = count % 10;
+      if (mod100 >= 11 && mod100 <= 14) return 'балів';
+      if (mod10 === 1) return 'бал';
+      if (mod10 >= 2 && mod10 <= 4) return 'бали';
+      return 'балів';
+    }
+
+    // Закриття модального вікна клавішею Escape
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const modal = document.getElementById('rulesModal');
+        if (!modal.classList.contains('hidden')) {
+          toggleRulesModal(false);
+        }
+      }
+    });
+
+    // Початковий рендер при завантаженні сторінки
+    window.addEventListener('DOMContentLoaded', () => {
+      renderSetupPlayers();
+    });
+  </script>
+</body>
+</html>
